@@ -195,7 +195,7 @@ class EndpointCentralClient
             // both headers, not plain application/json, plus the
             // AuthToken auth scheme.
             $request = $request->withHeaders([
-                'Authorization' => 'Zoho-authtoken '.$this->authToken,
+                'Authorization' => $this->authToken,
                 'Accept' => 'application/somComputersInfo.v1+json',
                 'Content-Type' => 'application/somComputersInfo.v1+json',
             ]);
