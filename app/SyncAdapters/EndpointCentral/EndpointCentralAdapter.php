@@ -266,6 +266,7 @@ class EndpointCentralAdapter extends PushableSyncAdapter
         }
 
         $candidates = [
+            Arr::get($hardwareDetails, 'biosDetails.0.hardwareDeviceID'),
             Arr::get($hardwareDetails, 'biosDetails.0.serialNumber'),
             Arr::get($hardwareDetails, 'motherBoardDetails.0.serialNumber'),
         ];
