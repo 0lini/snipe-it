@@ -141,6 +141,7 @@ class EndpointCentralClient
     {
         try {
             $response = $this->request()
+                ->replaceHeaders(['Accept' => 'application/hardwareInfo.v1+json', 'Content-Type' => 'application/hardwareInfo.v1+json'])
                 ->get('/dcapi/inventory/computers/'.rawurlencode($resourceId).'/hardware')
                 ->throwIfServerError()
                 ->json();
