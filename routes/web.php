@@ -5,6 +5,7 @@ use App\Http\Controllers\Account;
 use App\Http\Controllers\ActionlogController;
 use App\Http\Controllers\Auth\ForgotPasswordController;
 use App\Http\Controllers\Auth\LoginController;
+use App\Http\Controllers\Auth\OidcController;
 use App\Http\Controllers\Auth\ResetPasswordController;
 use App\Http\Controllers\BulkCategoriesController;
 use App\Http\Controllers\BulkCompaniesController;
@@ -488,6 +489,14 @@ Route::group(['prefix' => 'admin', 'middleware' => ['auth', 'can:superuser']], f
 
     Route::post('google', [SettingsController::class, 'postGoogleLoginSettings'])
         ->name('settings.google.save');
+
+    Route::get('oidc', [SettingsController::class, 'getOidcLoginSettings'])
+        ->name('settings.oidc.index')
+        ->breadcrumbs(fn (Trail $trail) => $trail->parent('settings.index')
+            ->push(trans('admin/settings/general.oidc_login'), route('settings.oidc.index')));
+
+    Route::post('oidc', [SettingsController::class, 'postOidcLoginSettings'])
+        ->name('settings.oidc.save');
 
     Route::get('purge', [SettingsController::class, 'getPurge'])
         ->name('settings.purge.index')
@@ -1022,6 +1031,10 @@ Route::group(['middleware' => 'web'], function () {
     // Socialite Google login
     Route::get('google', 'App\Http\Controllers\GoogleAuthController@redirectToGoogle')->name('google.redirect');
     Route::get('google/callback', 'App\Http\Controllers\GoogleAuthController@handleGoogleCallback')->name('google.callback');
+
+    // OpenID Connect login
+    Route::get('oidc', [OidcController::class, 'redirect'])->name('oidc.redirect');
+    Route::get('oidc/callback', [OidcController::class, 'callback'])->name('oidc.callback');
 
     // need to keep GET /logout for SAML SLO
     Route::get(

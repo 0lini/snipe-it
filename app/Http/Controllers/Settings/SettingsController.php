@@ -7,6 +7,7 @@ use App\Helpers\Helper;
 use App\Helpers\StorageHelper;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\ImageUploadRequest;
+use App\Http\Requests\SettingsOidcRequest;
 use App\Http\Requests\SettingsSamlRequest;
 use App\Http\Requests\StoreLabelSettings;
 use App\Http\Requests\StoreLdapSettings;
@@ -921,6 +922,52 @@ class SettingsController extends Controller
         }
 
         return redirect()->back()->with('error', trans('general.feature_disabled'));
+    }
+
+    /**
+     * Show the OpenID Connect login settings form.
+     */
+    public function getOidcLoginSettings(): View
+    {
+        $setting = Setting::getSettings();
+
+        return view('settings.oidc', compact('setting'));
+    }
+
+    /**
+     * Save the OpenID Connect login settings. The client secret is stored
+     * encrypted and never sent back to the form, so a blank field keeps the
+     * existing secret.
+     */
+    public function postOidcLoginSettings(SettingsOidcRequest $request): RedirectResponse
+    {
+        if (config('app.lock_passwords')) {
+            return redirect()->back()->with('error', trans('general.feature_disabled'));
+        }
+
+        $setting = Setting::getSettings();
+
+        $hasClientSecret = $request->filled('oidc_client_secret') || ! empty($setting->oidc_client_secret);
+        if ($request->boolean('oidc_login') && ! $hasClientSecret) {
+            return redirect()->back()->withInput()
+                ->withErrors(['oidc_client_secret' => trans('validation.required', ['attribute' => trans('admin/settings/general.client_secret')])]);
+        }
+
+        $setting->oidc_login = $request->input('oidc_login', 0);
+        $setting->oidc_issuer = $request->input('oidc_issuer');
+        $setting->oidc_client_id = $request->input('oidc_client_id');
+        $setting->oidc_username_claim = $request->input('oidc_username_claim');
+
+        if ($request->filled('oidc_client_secret')) {
+            $setting->oidc_client_secret = Crypt::encryptString($request->input('oidc_client_secret'));
+        }
+
+        if ($setting->save()) {
+            return redirect()->route('settings.index')
+                ->with('success', trans('admin/settings/message.update.success'));
+        }
+
+        return redirect()->back()->withInput()->withErrors($setting->getErrors());
     }
 
     /**
