@@ -28,6 +28,17 @@
                         <div class="separator">{{ strtoupper(trans('general.or')) }}</div>
                     @endif
 
+                    @if (!config('app.require_saml') && ($snipeSettings->oidc_login=='1') && ($snipeSettings->oidc_issuer!='') && ($snipeSettings->oidc_client_id!='') && ($snipeSettings->oidc_client_secret!=''))
+
+                        <br><br>
+                        <a href="{{ route('oidc.redirect') }}" class="btn btn-block btn-social btn-default btn-lg">
+                            <x-icon type="oidc"/>
+                            {{ trans('auth/general.oidc_login') }}
+                        </a>
+
+                        <div class="separator">{{ strtoupper(trans('general.or')) }}</div>
+                    @endif
+
 
                     <div class="box login-box">
                         <div class="box-header with-border">

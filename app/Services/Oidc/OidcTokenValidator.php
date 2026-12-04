@@ -22,9 +22,24 @@ class OidcTokenValidator
 {
     public function validate(string $token): ?array
     {
-        $issuers = (array) config('oidc.issuers');
-        $audiences = (array) config('oidc.audiences');
+        return $this->validateAgainst(
+            $token,
+            (array) config('oidc.issuers'),
+            (array) config('oidc.audiences')
+        );
+    }
 
+    /**
+     * Validate a token against an explicit set of trusted issuers and
+     * audiences. The API bearer guard passes the values from config/oidc.php;
+     * interactive login passes the single issuer and client id from Settings.
+     *
+     * @param  array<int, string>  $issuers
+     * @param  array<int, string>  $audiences
+     * @return array<string, mixed>|null
+     */
+    public function validateAgainst(string $token, array $issuers, array $audiences): ?array
+    {
         if (empty($issuers) || empty($audiences)) {
             return null;
         }
@@ -91,7 +106,10 @@ class OidcTokenValidator
      */
     protected function signingKeys(string $issuer): array
     {
-        $jwksUri = config('oidc.jwks_uri') ?: $this->discoverJwksUri($issuer);
+        // The explicit JWKS override belongs to the API issuers only; any other
+        // issuer (e.g. the interactive-login one) is always discovered.
+        $jwksOverride = in_array($issuer, (array) config('oidc.issuers'), true) ? config('oidc.jwks_uri') : null;
+        $jwksUri = $jwksOverride ?: $this->discoverJwksUri($issuer);
         $defaultAlg = config('oidc.algorithms')[0] ?? 'RS256';
 
         $jwks = Cache::remember('oidc_jwks_'.md5($jwksUri), 3600, function () use ($jwksUri) {

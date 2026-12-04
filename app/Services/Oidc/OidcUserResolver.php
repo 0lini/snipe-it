@@ -34,6 +34,64 @@ class OidcUserResolver
         return $this->fallbackUsernameMatch($claims, $issuer, $subject);
     }
 
+    /**
+     * Resolve the user for an interactive (browser) login. Same lookup order
+     * as the API path, but stricter on the username fallback: a user who is
+     * already pinned to a different (iss, sub) is never re-pinned, so a
+     * username that was reassigned at the IdP -- or that exists at another
+     * trusted issuer -- cannot take over an existing Snipe-IT account.
+     *
+     * @param  array<string, mixed>  $claims
+     */
+    public function resolveForLogin(array $claims, string $usernameClaim): ?User
+    {
+        $issuer = is_string($claims['iss'] ?? null) ? $claims['iss'] : null;
+        $subject = is_string($claims['sub'] ?? null) ? $claims['sub'] : null;
+
+        if ($issuer === null || $subject === null) {
+            Log::warning('[OIDC] ID token missing iss or sub claim');
+
+            return null;
+        }
+
+        $tupleMatch = $this->findByIssuerAndSubject($issuer, $subject);
+        if ($tupleMatch !== null) {
+            return $tupleMatch;
+        }
+
+        $username = is_scalar($claims[$usernameClaim] ?? null) ? trim((string) $claims[$usernameClaim]) : '';
+        if ($username === '') {
+            Log::warning('[OIDC] ID token carries no usable username claim', ['claim' => $usernameClaim]);
+
+            return null;
+        }
+
+        $user = User::where('username', '=', $username)
+            ->whereNull('deleted_at')
+            ->where('activated', '=', '1')
+            ->first();
+
+        $verified = User::verifyExactUsernameMatch($user, $username);
+        if ($verified === null) {
+            Log::warning('[OIDC] No active Snipe-IT user for login', ['username' => $username]);
+
+            return null;
+        }
+
+        if (! empty($verified->oidc_issuer) || ! empty($verified->oidc_subject)) {
+            Log::warning('[OIDC] Rejected login: user is pinned to a different issuer/subject', [
+                'username' => $verified->username,
+                'token_iss' => $issuer,
+            ]);
+
+            return null;
+        }
+
+        $this->pinIssuerAndSubject($verified, $issuer, $subject);
+
+        return $verified;
+    }
+
     protected function findByIssuerAndSubject(string $issuer, string $subject): ?User
     {
         return User::where('oidc_issuer', '=', $issuer)
